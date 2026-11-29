@@ -47,19 +47,23 @@ export function ProductCard({ product, salePrice, onAddToCart, onBuyNow, isFavor
           </div>
         )}
 
-        <button type="button" onClick={onToggleFavorite} aria-label={isFavorite ? "Bỏ yêu thích" : "Thêm yêu thích"}
-          className="absolute right-3 bottom-3 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/70 bg-white/90 text-red-600 shadow-md backdrop-blur transition hover:scale-110 dark:bg-slate-900/90">
-          <Heart className={`h-4 w-4 ${isFavorite ? "fill-current" : ""}`} />
+        <button
+          type="button"
+          onClick={onToggleFavorite}
+          aria-label={isFavorite ? "Bỏ yêu thích" : "Thêm yêu thích"}
+          className="absolute right-3 top-3 z-10 rounded-full bg-white/90 p-2 shadow-sm transition hover:scale-110 dark:bg-slate-800/90"
+        >
+          <Heart className={cn("h-4 w-4", isFavorite ? "fill-red-500 text-red-500" : "text-slate-400")} />
         </button>
 
         {product.badge && (
-          <span className={cn("absolute left-3 top-3", getBadgeClass(product.badge))}>
+          <span className={cn("absolute left-3 top-3 badge", getBadgeClass(product.badge))}>
             {product.badge}
           </span>
         )}
 
-        {isSale && (
-          <span className="absolute right-3 top-3 badge bg-red-600 text-white shadow-md">
+        {isSale && discountPercent > 0 && (
+          <span className="absolute left-3 bottom-3 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-black text-white shadow-md">
             -{discountPercent}%
           </span>
         )}
@@ -97,15 +101,26 @@ export function ProductCard({ product, salePrice, onAddToCart, onBuyNow, isFavor
 
           <div className="flex gap-2">
             <button
-              onClick={() => onAddToCart?.(product)}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 py-2.5 text-sm font-bold transition hover:bg-red-50 dark:hover:bg-red-950/30 hover:border-red-200 dark:hover:border-red-800"
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onAddToCart?.(product);
+              }}
+              className="relative z-10 flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 py-2.5 text-sm font-bold transition hover:bg-red-50 dark:hover:bg-red-950/30 hover:border-red-200 dark:hover:border-red-800"
             >
               <ShoppingCart className="h-4 w-4" />
               Thêm
             </button>
             <button
-              onClick={() => onBuyNow?.(product)}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-bold text-white shadow-md transition hover:shadow-lg"
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (onBuyNow) onBuyNow(product);
+                else onAddToCart?.(product);
+              }}
+              className="relative z-10 flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-bold text-white shadow-md transition hover:shadow-lg"
               style={{
                 background: "linear-gradient(135deg, #c41e3a 0%, #9b1b2e 60%, #d4a017 100%)",
                 boxShadow: "0 6px 20px -4px rgba(196, 30, 58, 0.4)",
