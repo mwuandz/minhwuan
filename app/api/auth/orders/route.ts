@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCustomerFromToken, listAllOrders } from "@/lib/redis";
-
+import { claimOrdersByContact, getCustomerFromToken, listAllOrders } from "@/lib/redis";
 import { withExpiry } from "@/lib/care";
+
+function norm(c: string) {
+  return c.replace(/\s+/g, "").toLowerCase();
+}
+
 export async function GET(req: NextRequest) {
   try {
     const token =
@@ -18,7 +22,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Phiên đăng nhập hết hạn" }, { status: 401 });
     }
 
-    const orders = (await listAllOrders()).filter(o => o.customerId === customer.id);
+    // Tự nhận đơn cũ trùng SĐT
+    await claimOrdersByContact(customer.id, customer.contact);
+
+    const contactKey = norm(customer.contact);
+    const orders = (await listAllOrders()).filter(
+      (o) =>
+        o.customerId === customer.id ||
+        (!o.customerId && norm(o.customerContact || "") === contactKey)
+    );
     const sorted = orders.sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
