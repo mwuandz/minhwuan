@@ -35,6 +35,10 @@ export type SiteSettings = {
   flashSaleCta?: string;
   themeMode: "light" | "dark";
   accentColor: string;
+  season?: "christmas" | "tet" | "valentine" | "default";
+  effectsEnabled?: boolean;
+  maintenanceEnabled?: boolean;
+  maintenanceMessage?: string;
 };
 
 export type CartItem = {
@@ -72,7 +76,7 @@ export type VoucherValidation = {
   message: string;
 };
 
-export type OrderStatus = "pending" | "paid" | "delivered" | "cancelled";
+export type OrderStatus = "pending" | "paid" | "delivered" | "cancelled" | "expired";
 
 export type Order = {
   id: string;
@@ -98,6 +102,8 @@ export type Order = {
   expiresAt?: string;
   paidAt?: string;
   deliveredAt?: string;
+  customerId?: string;
+  manualExpiry?: Record<string,string>;
 };
 
 export type Customer = {
