@@ -28,6 +28,7 @@ const STATUS_MAP: Record<string, { label: string; color: string; icon: typeof Ch
   paid: { label: "Đã thanh toán", color: "text-blue-600 bg-blue-50 dark:bg-blue-950/40", icon: CheckCircle2 },
   processing: { label: "Đang xử lý", color: "text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40", icon: Package },
   completed: { label: "Hoàn thành", color: "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40", icon: CheckCircle2 },
+  expired: { label: "Hết hạn", color: "text-slate-600 bg-slate-100", icon: XCircle },
   cancelled: { label: "Đã huỷ", color: "text-red-600 bg-red-50 dark:bg-red-950/40", icon: XCircle },
 };
 
@@ -69,7 +70,7 @@ export default function TraCuuPage() {
       <div className="mx-auto max-w-lg px-4 py-10">
         <Link
           href="/"
-          className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-50 transition"
+          className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-50 transition"
         >
           <ArrowLeft className="h-4 w-4" />
           Về trang chủ
