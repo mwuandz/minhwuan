@@ -1,0 +1,7 @@
+# Smart V5
+- Admin Dashboard: chọn đơn đã giao, nhập ngày hết hạn từng dòng sản phẩm (cuối ngày GMT+7), xem và phản hồi bảo hành. Xóa ngày để trở về dự kiến. Các tài khoản cùng dòng số lượng dùng chung ngày.
+- Khách đăng nhập trước khi mua để liên kết đơn với ID phiên đăng nhập. Đơn cũ/khách vãng lai không tự liên kết bằng số điện thoại (chưa xác minh); Admin xác minh ngoài hệ thống rồi nhập ID khách tại Dashboard. Khách lấy ID ở trang tài khoản. Một phiếu bảo hành mỗi đơn, Admin có thể mở lại; không có tệp đính kèm.
+- Cron Vercel 09:00 GMT+7 mỗi ngày: CRON_SECRET (chuỗi ngẫu nhiên mạnh), TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, UPSTASH_REDIS_REST_URL/TOKEN. Gửi từng dòng còn 0–7 ngày, khóa Redis theo ngày/dòng để giảm trùng; lỗi gửi giải phóng khóa. Không bảo đảm exactly-once nếu tiến trình chết hoặc mạng lỗi sau khi Telegram nhận. Cron cần được deploy và bật; có thể gọi GET /api/cron/renewals với Authorization: Bearer <CRON_SECRET> để thử. Vercel có thể chạy lệch giờ theo gói. Cửa hàng lớn cần phân lô cron.
+- Redis bắt buộc cho dữ liệu V5. Không xóa dữ liệu cũ. Sao lưu trước deploy.
+- Sửa biểu đồ trùng trên header, giữ ngày giao ban đầu khi cập nhật trạng thái giao, không công khai ID chủ đơn trong API tra cứu.
+- Kiểm tra cú pháp bằng TypeScript transpile; chưa typecheck/build do thiếu dependencies npm; chưa kiểm thử Redis, Telegram, Vercel hoặc trình duyệt. Bảo mật webhook và xác thực số liên hệ cũ chưa hoàn thiện.
