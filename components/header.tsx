@@ -10,6 +10,7 @@ type HeaderProps = {
   brandDomain?: string;
   cartCount?: number;
   onOpenCart?: () => void;
+  searchValue?: string;
   onSearch?: (q: string) => void;
 };
 
@@ -21,6 +22,7 @@ export function Header({
   cartCount = 0,
   onOpenCart,
   onSearch,
+  searchValue,
 }: HeaderProps) {
   const { theme, setTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -59,7 +61,7 @@ export function Header({
             <div className="relative w-full">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
-                value={search}
+                value={searchValue ?? search}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   onSearch?.(e.target.value);
@@ -124,7 +126,7 @@ export function Header({
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
-                value={search}
+                value={searchValue ?? search}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   onSearch?.(e.target.value);
