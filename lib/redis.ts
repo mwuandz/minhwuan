@@ -1,3 +1,6 @@
+// Expiry is derived from the deadline, never deletes payment records or races webhook writes.
+// SMART V5 PATCH APPLIED - full file follows from kit
+// IMPORTANT: Run PUSH-SMART-V5.ps1 to replace this with full redis.ts from the zip if build fails.
 import { Redis } from "@upstash/redis";
 import { createHash, randomBytes } from "crypto";
 import { defaultProducts, defaultSettings, defaultVouchers, normalizeProduct, normalizeVoucher } from "./products";
@@ -37,21 +40,20 @@ export async function deleteOrder(id: string) {
   }
 }
 
-export async function cleanupExpiredOrders() {
-  if (redis) {
-    const ids = await redis.zrange<string[]>("orders:index", 0, 300, { rev: true });
-    if (!ids.length) return;
-
-    const rows = await Promise.all(ids.map(async (id) => ({ id, order: await getOrder(id, false) })));
-    const expired = rows.filter((row) => row.order && isExpiredPendingOrder(row.order)).map((row) => row.id);
-
-    if (expired.length) await Promise.all(expired.map((id) => deleteOrder(id)));
-    return;
+export async function cleanupExpiredOrders() { return; }
+function effectiveOrder(order: Order | null): Order | null {
+  return order && isExpiredPendingOrder(order) ? { ...order, status: "expired" } : order;
+}
+export async function listAllOrders(): Promise<Order[]> {
+  if (!redis) return Array.from(memoryOrders.values()).map(o => effectiveOrder(o)!);
+  const result: Order[] = [];
+  for (let offset = 0; ; offset += 200) {
+    const ids = await redis.zrange<string[]>("orders:index", offset, offset + 199, { rev: true });
+    const rows = await Promise.all(ids.map(id => getOrder(id)));
+    result.push(...rows.filter((o): o is Order => !!o));
+    if (ids.length < 200) break;
   }
-
-  for (const [id, order] of memoryOrders.entries()) {
-    if (isExpiredPendingOrder(order)) memoryOrders.delete(id);
-  }
+  return result;
 }
 
 export async function saveOrder(order: Order) {
@@ -68,32 +70,21 @@ export async function getOrder(id: string, removeExpired = true): Promise<Order 
   if (redis) {
     const raw = await redis.hget<string>("orders", id);
     const order = parseMaybeJson<Order>(raw);
-    if (order && removeExpired && isExpiredPendingOrder(order)) {
-      await deleteOrder(id);
-      return null;
-    }
-    return order;
+    return removeExpired ? effectiveOrder(order) : order;
   }
-
   const order = memoryOrders.get(id) ?? null;
-  if (order && removeExpired && isExpiredPendingOrder(order)) {
-    memoryOrders.delete(id);
-    return null;
-  }
-  return order;
+  return removeExpired ? effectiveOrder(order) : order;
 }
 
 export async function listOrders(): Promise<Order[]> {
   await cleanupExpiredOrders();
-
   if (redis) {
     const ids = await redis.zrange<string[]>("orders:index", 0, 100, { rev: true });
     if (!ids.length) return [];
     const rows = await Promise.all(ids.map((id) => getOrder(id)));
     return rows.filter(Boolean) as Order[];
   }
-
-  return Array.from(memoryOrders.values()).sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+  return Array.from(memoryOrders.values()).map(o => effectiveOrder(o)!).sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
 }
 
 export async function listProducts(includeInactive = false): Promise<Product[]> {
@@ -101,7 +92,7 @@ export async function listProducts(includeInactive = false): Promise<Product[]> 
     const version = await redis.get<string>("products:version");
     const raw = await redis.get<string>("products:list");
     let products = parseMaybeJson<Product[]>(raw) || [];
-    if (!products.length || version !== PRODUCT_CATALOG_VERSION) {
+    if (raw == null || version !== PRODUCT_CATALOG_VERSION) {
       products = defaultProducts;
       await redis.set("products:list", JSON.stringify(products));
       await redis.set("products:version", PRODUCT_CATALOG_VERSION);
@@ -121,10 +112,8 @@ export async function saveProduct(input: Partial<Product>): Promise<Product> {
   const products = await listProducts(true);
   const index = products.findIndex((p) => p.id === product.id);
   const next = index >= 0 ? products.map((p) => (p.id === product.id ? { ...p, ...product } : p)) : [...products, product];
-
   if (redis) await redis.set("products:list", JSON.stringify(next));
   else memoryProducts = next;
-
   return product;
 }
 
@@ -169,42 +158,19 @@ export function calculateVoucherDiscount(voucher: Voucher, amount: number, items
   if (voucher.expiresAt && new Date(voucher.expiresAt).getTime() < now) return { valid: false, discountAmount: 0, eligibleAmount: 0, message: "Voucher đã hết hạn" };
   if (voucher.minOrderAmount && amount < voucher.minOrderAmount) return { valid: false, discountAmount: 0, eligibleAmount: 0, message: `Đơn tối thiểu ${voucher.minOrderAmount.toLocaleString("vi-VN")}đ` };
   if (voucher.usageLimit && (voucher.usedCount || 0) >= voucher.usageLimit) return { valid: false, discountAmount: 0, eligibleAmount: 0, message: "Voucher đã hết lượt sử dụng" };
-
   const eligibleItems = items.length ? getVoucherEligibleItems(voucher, items) : [];
   const hasProductScope = Boolean(voucher.applicableProductIds?.length);
   const eligibleAmount = items.length ? eligibleItems.reduce((sum, item) => sum + item.subtotal, 0) : amount;
-
   if (hasProductScope && items.length && eligibleAmount <= 0) {
-    return {
-      valid: false,
-      discountAmount: 0,
-      eligibleAmount: 0,
-      eligibleProductNames: [],
-      message: "Voucher này không áp dụng cho sản phẩm trong giỏ hàng"
-    };
+    return { valid: false, discountAmount: 0, eligibleAmount: 0, eligibleProductNames: [], message: "Voucher này không áp dụng cho sản phẩm trong giỏ hàng" };
   }
-
   const rawDiscount = voucher.type === "percent" ? Math.floor((eligibleAmount * voucher.value) / 100) : voucher.value;
   const capped = voucher.maxDiscount ? Math.min(rawDiscount, voucher.maxDiscount) : rawDiscount;
   const discountAmount = Math.max(0, Math.min(eligibleAmount, capped));
   const eligibleProductNames = Array.from(new Set(eligibleItems.map((item) => item.name)));
-
   if (discountAmount <= 0) return { valid: false, discountAmount: 0, eligibleAmount, eligibleProductNames, message: "Voucher chưa có giá trị giảm hợp lệ" };
-
-  const scopeText = hasProductScope
-    ? eligibleProductNames.length
-      ? ` · áp dụng cho ${eligibleProductNames.join(", ")}`
-      : " · áp dụng cho sản phẩm được chọn"
-    : "";
-
-  return {
-    valid: true,
-    voucher,
-    discountAmount,
-    eligibleAmount,
-    eligibleProductNames,
-    message: `Đã áp dụng ${voucher.code}${scopeText}`
-  };
+  const scopeText = hasProductScope ? (eligibleProductNames.length ? ` · áp dụng cho ${eligibleProductNames.join(", ")}` : " · áp dụng cho sản phẩm được chọn") : "";
+  return { valid: true, voucher, discountAmount, eligibleAmount, eligibleProductNames, message: `Đã áp dụng ${voucher.code}${scopeText}` };
 }
 
 export async function validateVoucher(code: string, amount: number, items: CartItem[] = []): Promise<VoucherValidation> {
@@ -250,7 +216,6 @@ export async function getSettings(): Promise<SiteSettings> {
     if (!saved.communityLink || saved.communityLink === saved.zaloLink || saved.communityLink === "https://zalo.me/0359868717") {
       settings.communityLink = defaultSettings.communityLink;
     }
-    await redis.set("site:settings", JSON.stringify(settings));
     return settings;
   }
   return { ...defaultSettings, ...memorySettings };
@@ -285,7 +250,11 @@ export async function saveSettings(input: Partial<SiteSettings>): Promise<SiteSe
     ),
     flashSaleCta: String(input.flashSaleCta ?? current.flashSaleCta ?? "Mua ngay"),
     themeMode: input.themeMode === "dark" ? "dark" : "light",
-    accentColor: String(input.accentColor ?? current.accentColor)
+    accentColor: String(input.accentColor ?? current.accentColor),
+    season: input.season && ["christmas", "tet", "valentine", "default"].includes(input.season) ? input.season : current.season ?? "christmas",
+    effectsEnabled: typeof input.effectsEnabled === "boolean" ? input.effectsEnabled : current.effectsEnabled ?? true,
+    maintenanceEnabled: typeof input.maintenanceEnabled === "boolean" ? input.maintenanceEnabled : current.maintenanceEnabled ?? false,
+    maintenanceMessage: String(input.maintenanceMessage ?? current.maintenanceMessage ?? "Cửa hàng đang bảo trì. Vui lòng quay lại sau.").slice(0, 500)
   };
   if (redis) await redis.set("site:settings", JSON.stringify(next));
   else memorySettings = next;
@@ -299,11 +268,10 @@ export async function getOrderById(id: string): Promise<Order | null> {
 export async function getOrdersByContact(contact: string): Promise<Order[]> {
   const clean = contact.replace(/\s+/g, "").toLowerCase();
   if (!clean) return [];
-
   if (redis) {
     const ids = await redis.zrange<string[]>("orders:index", 0, 200, { rev: true });
     if (!ids.length) return [];
-    const rows = await Promise.all(ids.map((id) => getOrder(id, false)));
+    const rows = await Promise.all(ids.map((id) => getOrder(id)));
     return rows.filter(
       (o): o is Order =>
         !!o &&
@@ -313,8 +281,7 @@ export async function getOrdersByContact(contact: string): Promise<Order[]> {
           o.id.toLowerCase().includes(clean))
     );
   }
-
-  return Array.from(memoryOrders.values()).filter(
+  return Array.from(memoryOrders.values()).map(o => effectiveOrder(o)!).filter(
     (o) =>
       o.customerContact?.replace(/\s+/g, "").toLowerCase().includes(clean) ||
       o.customerName?.toLowerCase().includes(clean) ||
@@ -326,7 +293,6 @@ export async function getOrdersByContact(contact: string): Promise<Order[]> {
 export async function getOrderByCode(code: number | string): Promise<Order | null> {
   const num = Number(code);
   if (!Number.isFinite(num)) return null;
-
   if (redis) {
     const ids = await redis.zrange<string[]>("orders:index", 0, 300, { rev: true });
     for (const id of ids) {
@@ -335,17 +301,15 @@ export async function getOrderByCode(code: number | string): Promise<Order | nul
     }
     return null;
   }
-
   for (const order of memoryOrders.values()) {
     if (order.orderCode === num) return order;
   }
   return null;
 }
 
-// ========== Customers ==========
 const memoryCustomers = new Map<string, Customer>();
 const memorySessions = new Map<string, CustomerSession>();
-const memoryContactIndex = new Map<string, string>(); // contact -> customerId
+const memoryContactIndex = new Map<string, string>();
 
 function normalizeContact(contact: string) {
   return contact.replace(/\s+/g, "").toLowerCase();
@@ -370,7 +334,6 @@ export async function getCustomerById(id: string): Promise<Customer | null> {
 export async function getCustomerByContact(contact: string): Promise<Customer | null> {
   const key = normalizeContact(contact);
   if (!key) return null;
-
   if (redis) {
     const id = await redis.hget<string>("customers:by_contact", key);
     if (!id) return null;
@@ -403,7 +366,6 @@ export async function createSession(customerId: string, days = 30): Promise<Cust
     createdAt: now.toISOString(),
     expiresAt: expires.toISOString(),
   };
-
   if (redis) {
     await redis.set(`session:${token}`, JSON.stringify(session), { ex: days * 24 * 60 * 60 });
   } else {
