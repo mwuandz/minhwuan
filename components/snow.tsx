@@ -19,7 +19,8 @@ export function Snow({ count }: { count?: number }) {
 
   useEffect(() => {
     const isMobile = typeof window !== "undefined" && window.innerWidth < 640;
-    const n = count ?? (isMobile ? 28 : 48);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const n = Math.min(count ?? 32, isMobile ? 14 : 40);
     const generated: Flake[] = Array.from({ length: n }, (_, i) => ({
       id: i,
       left: Math.random() * 100,
@@ -45,7 +46,6 @@ export function Snow({ count }: { count?: number }) {
             animationDelay: `${f.delay}s`,
             animationDuration: `${f.duration}s`,
             fontSize: `${f.size}rem`,
-            // slight horizontal drift via CSS variable
             ["--drift" as string]: `${f.drift}px`,
           }}
         >

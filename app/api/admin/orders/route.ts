@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { listOrders, getOrder, saveOrder } from "../../../../lib/redis";
+import { listAllOrders, getOrder, saveOrder } from "../../../../lib/redis";
 
+import { withExpiry } from "@/lib/care";
 function checkPassword(req: Request) {
   const url = new URL(req.url);
   const password = url.searchParams.get("password") || req.headers.get("x-admin-password");
@@ -9,8 +10,8 @@ function checkPassword(req: Request) {
 
 export async function GET(req: Request) {
   if (!checkPassword(req)) return NextResponse.json({ error: "Sai mật khẩu admin" }, { status: 401 });
-  const orders = await listOrders();
-  return NextResponse.json({ orders });
+  const orders = await listAllOrders();
+  return NextResponse.json({ orders: await Promise.all(orders.map(withExpiry)) });
 }
 
 export async function PUT(req: Request) {
@@ -26,7 +27,7 @@ export async function PUT(req: Request) {
   const next = { ...order, status: status as typeof order.status };
   if (status === "paid" && !order.paidAt) next.paidAt = new Date().toISOString();
   if (status === "delivered") {
-    next.deliveredAt = new Date().toISOString();
+    next.deliveredAt = order.deliveredAt || new Date().toISOString();
     if (body.deliveredData) next.deliveredData = String(body.deliveredData);
   }
   await saveOrder(next);
