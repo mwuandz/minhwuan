@@ -57,12 +57,10 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
     return () => clearInterval(t);
   }, []);
 
-  // Tự mở vòng quay 1 lần khi đơn chuyển sang paid/delivered
   useEffect(() => {
     if (!order) return;
     if ((order.status === "paid" || order.status === "delivered") && !autoSpinOpened) {
       setAutoSpinOpened(true);
-      // delay nhẹ để user thấy trạng thái thành công
       const t = setTimeout(() => setSpinOpen(true), 600);
       return () => clearTimeout(t);
     }
@@ -162,7 +160,7 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
                 thưởng Noel ngay trên trang này.
               </div>
             </>
-          ) : order.status === "pending" && isExpired ? (
+          ) : (order.status === "expired" || order.status === "cancelled" || isExpired) ? (
             <div className="notice error">
               Đơn hàng đã hết hạn do chưa thanh toán trong 15 phút. Vui lòng quay về trang chủ và tạo
               đơn mới.
