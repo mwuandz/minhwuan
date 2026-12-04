@@ -17,8 +17,6 @@ function findOrderIdFromText(text: string) {
   const upperText = text.toUpperCase();
   const matches = upperText.match(/MW-?\d+/g) || [];
 
-  // SePay đôi khi trả field `code` bị rút ngắn, còn `content` mới là mã đơn đầy đủ.
-  // Vì vậy lấy mã dài nhất để tránh tìm nhầm MW-1783688142 thay vì MW-1783688142976.
   const normalized = matches
     .map(normalizeOrderId)
     .filter(Boolean)
@@ -30,7 +28,6 @@ function findOrderIdFromText(text: string) {
 function getTransactionContent(body: Record<string, unknown>) {
   return String(
     [
-      // Ưu tiên nội dung chuyển khoản đầy đủ trước, vì `code` của SePay có thể bị cắt ngắn.
       body.content,
       body.description,
       body.transferContent,
@@ -80,7 +77,8 @@ export async function POST(req: Request) {
     }
 
     if (order.expiresAt && new Date(order.expiresAt).getTime() <= Date.now()) {
-      return NextResponse.json({ success: true, message: "Đơn đã hết hạn", orderId: id });
+      await sendTelegramMessage(`⚠️ Thanh toán đến sau hạn: ${id}, số tiền ${amount}đ. Kiểm tra và xử lý thủ công.`);
+      return NextResponse.json({ success: true, message: "Đơn đã hết hạn, cần đối soát", orderId: id });
     }
 
     if (amount < order.amount) {
