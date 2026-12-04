@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { JsonLd } from "@/components/json-ld";
+import { getSettings } from "@/lib/redis";
 import { NoelSplash } from "@/components/noel-loader";
 
 const siteUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://www.minhwuan.com";
@@ -50,13 +51,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export const dynamic = "force-dynamic";
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const settings = await getSettings();
   return (
-    <html lang="vi" suppressHydrationWarning>
+    <html data-season={settings.season ?? "christmas"} data-effects={settings.effectsEnabled !== false ? "on" : "off"} lang="vi" suppressHydrationWarning>
       <body className="min-h-screen font-sans">
         <JsonLd />
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
-          <NoelSplash />
+          {(settings.season ?? "christmas") === "christmas" && settings.effectsEnabled !== false && !settings.maintenanceEnabled && <NoelSplash />}
           {children}
         </ThemeProvider>
       </body>

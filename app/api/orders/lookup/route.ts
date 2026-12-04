@@ -35,7 +35,8 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({ order });
+    const { customerId, manualExpiry, deliveredData, customerEmail, customerNote, ...safeOrder } = order;
+    return NextResponse.json({ order: { ...safeOrder, customerContact: "••••" + order.customerContact.slice(-3) } });
   } catch (err) {
     console.error("Lookup error:", err);
     return NextResponse.json({ message: "Lỗi hệ thống" }, { status: 500 });
