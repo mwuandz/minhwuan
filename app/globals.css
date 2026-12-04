@@ -1,1 +1,164 @@
-/* SEE_APPEND */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --noel-red: #c41e3a;
+  --noel-gold: #d4a017;
+  --noel-green: #1a7a4c;
+}
+
+html, body { min-height: 100%; }
+body { color: #0f172a; background: #f8fafc; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+.dark body { color: #f1f5f9; background: #020617; }
+
+.container-main {
+  width: 100%; max-width: 72rem; margin-left: auto; margin-right: auto;
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+@media (min-width: 640px) {
+  .container-main {
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+  }
+}
+
+.noel-hero-bg {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(196, 30, 58, 0.12), transparent),
+    radial-gradient(ellipse 60% 40% at 100% 0%, rgba(212, 160, 23, 0.08), transparent),
+    radial-gradient(ellipse 50% 30% at 0% 100%, rgba(26, 122, 76, 0.06), transparent);
+}
+.dark .noel-hero-bg {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(196, 30, 58, 0.18), transparent),
+    radial-gradient(ellipse 60% 40% at 100% 0%, rgba(212, 160, 23, 0.1), transparent),
+    radial-gradient(ellipse 50% 30% at 0% 100%, rgba(26, 122, 76, 0.08), transparent);
+}
+
+.card-surface {
+  border-radius: 1.5rem;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10px 40px -12px rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(8px);
+}
+.dark .card-surface {
+  border-color: rgba(51, 65, 85, 0.6);
+  background: rgba(15, 23, 42, 0.85);
+}
+
+.btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  border-radius: 0.875rem;
+  background: linear-gradient(135deg, #c41e3a, #e11d48 55%, #d4a017);
+  padding: 0.7rem 1.25rem; font-size: 0.875rem; font-weight: 700; color: #fff;
+  box-shadow: 0 8px 24px -6px rgba(196, 30, 58, 0.45);
+  transition: transform 0.15s ease, box-shadow 0.15s ease; min-height: 44px;
+}
+.btn-primary:hover { transform: translateY(-1px); }
+.btn-primary:active { transform: scale(0.97); }
+
+.btn-secondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  border-radius: 0.875rem; border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(255, 255, 255, 0.95); padding: 0.7rem 1.25rem;
+  font-size: 0.875rem; font-weight: 700; color: #0f172a; min-height: 44px;
+}
+.dark .btn-secondary {
+  border-color: rgba(51, 65, 85, 0.8); background: rgba(30, 41, 59, 0.9); color: #f1f5f9;
+}
+
+.text-noel {
+  background: linear-gradient(135deg, #c41e3a, #d4a017, #1a7a4c);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+.marquee-track { display: flex; width: max-content; animation: marquee 32s linear infinite; will-change: transform; }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.cart-badge { background: linear-gradient(135deg, #c41e3a, #e11d48); }
+.modal-backdrop-noel { background: rgba(15, 10, 20, 0.65); backdrop-filter: blur(12px); }
+
+.snow-container {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 45; overflow: hidden;
+}
+.snowflake {
+  position: absolute; top: -3rem; color: #94a3b8;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
+  animation-name: snowfall; animation-timing-function: linear;
+  animation-iteration-count: infinite; user-select: none; will-change: transform, opacity;
+}
+.dark .snowflake { color: #cbd5e1; text-shadow: 0 0 8px rgba(255, 255, 255, 0.35); }
+@keyframes snowfall {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  8% { opacity: 0.95; }
+  90% { opacity: 0.7; }
+  100% { transform: translate3d(12vw, 110vh, 0) rotate(360deg); opacity: 0; }
+}
+
+.badge-hot, .badge-sale, .badge-new, .badge-combo, .badge {
+  display: inline-flex; align-items: center; border-radius: 9999px;
+  padding: 0.2rem 0.55rem; font-size: 0.65rem; font-weight: 800;
+  letter-spacing: 0.02em; text-transform: uppercase;
+}
+.badge-hot { background: linear-gradient(135deg, #ef4444, #f97316); color: #fff; }
+.badge-sale { background: linear-gradient(135deg, #e11d48, #be123c); color: #fff; }
+.badge-new { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+.badge-combo { background: linear-gradient(135deg, #8b5cf6, #6366f1); color: #fff; }
+
+.hero-enter { animation: hero-enter 0.7s cubic-bezier(0.2, 0.75, 0.25, 1) both; }
+@keyframes hero-enter { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+.hero-float { animation: hero-float 6s ease-in-out infinite; }
+@keyframes hero-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.reveal-card { animation: card-appear 0.5s both; }
+@keyframes card-appear { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.product-card-noel { position: relative; }
+.safe-bottom { margin-bottom: env(safe-area-inset-bottom, 0px); }
+.scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
+@media (max-width: 640px) {
+  .card-surface { border-radius: 1.25rem; }
+  .marquee-track { font-size: 0.7rem; }
+  .hero-float { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snowflake, .marquee-track, .hero-enter, .hero-float, .reveal-card { animation: none !important; }
+  .snow-container { display: none; }
+}
+html { scroll-behavior: smooth; }
+::selection { background: rgba(196, 30, 58, 0.2); }
+
+/* Noel loader (compact restore) */
+.noel-loader {
+  position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: linear-gradient(165deg, #1a0a0f 0%, #0f172a 45%, #0a1628 100%);
+  color: #fff; transition: opacity 0.4s ease, transform 0.4s ease;
+}
+.noel-loader--fullscreen { position: fixed; inset: 0; z-index: 9999; min-height: 100dvh; }
+.noel-loader--leave { opacity: 0; transform: scale(1.03); pointer-events: none; }
+.noel-loader__card {
+  position: relative; z-index: 2; width: min(92vw, 360px); text-align: center;
+  padding: 1.75rem 1.5rem; border-radius: 1.5rem; border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(15,23,42,0.55); backdrop-filter: blur(16px);
+}
+.noel-loader__title { margin: 0; font-size: 1.35rem; font-weight: 900; color: #fff; }
+.noel-loader__msg { margin: 0.55rem 0 0; font-size: 0.85rem; color: rgba(248,250,252,0.78); }
+.noel-loader__bar { margin-top: 1.25rem; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+.noel-loader__bar-fill {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #c41e3a, #f59e0b, #22c55e);
+  transition: width 0.2s ease;
+}
+.noel-loader__pct { margin-top: 0.45rem; font-size: 0.7rem; font-weight: 700; color: rgba(248,250,252,0.55); }
+.noel-loader__snow, .noel-loader__glow, .noel-loader__tree, .noel-loader__badge { display: none; }
+
+/* Seasonal appendix V5 */
+.premium-hero { position: relative; isolation: isolate; overflow: hidden; padding: clamp(1.5rem, 5vw, 4rem); border-radius: 1.75rem; border: 1px solid #e7c7a5; background: radial-gradient(ellipse at 90% 10%, #fcd9a8 0%, transparent 48%), linear-gradient(125deg,#fff9f0,#fff1f2 65%,#ecfdf5); }
+.dark .premium-hero { background: radial-gradient(ellipse at 90% 10%,#713f12 0%,transparent 48%),linear-gradient(125deg,#30121d,#17251e); border-color:#754637; }
+html[data-season="tet"] .premium-hero {background:linear-gradient(125deg,#fff1d0,#fecaca);border-color:#eab308}
+html[data-season="valentine"] .premium-hero {background:linear-gradient(125deg,#fce7f3,#fda4af);border-color:#f472b6}
+html[data-season="default"] .premium-hero {background:linear-gradient(125deg,#eff6ff,#e0e7ff);border-color:#93c5fd}
+html[data-effects="off"] *,html[data-effects="off"] *::before,html[data-effects="off"] *::after {animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}
