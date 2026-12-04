@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getProduct, getSettings, saveOrder, validateVoucher } from "../../../lib/redis";
+import { getCustomerFromToken, getProduct, getSettings, saveOrder, validateVoucher } from "../../../lib/redis";
 import { CartItem, Order } from "../../../lib/types";
 import { sendTelegramMessage } from "../../../lib/telegram";
 
@@ -47,8 +47,9 @@ async function normalizeItems(body: any): Promise<CartItem[]> {
 
   const mapped = rawItems.map(async (item: any) => {
     const product = await getProduct(String(item.productId || ""));
-    if (!product) return null;
-    const quantity = Math.max(1, Math.min(99, Number(item.quantity || 1)));
+    if (!product || product.active === false) return null;
+    const quantity = Number(item.quantity ?? 1);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) return null;
     const activePrice = getActiveFlashSalePrice(product, settings, nowMs);
     return {
       productId: product.id,
@@ -62,11 +63,12 @@ async function normalizeItems(body: any): Promise<CartItem[]> {
   });
 
   const items = await Promise.all(mapped);
-  return items.filter(Boolean) as CartItem[];
+  return items.some((item) => !item) ? [] : (items as CartItem[]);
 }
 
 export async function POST(req: Request) {
   try {
+    if ((await getSettings()).maintenanceEnabled) return NextResponse.json({ error: "Cửa hàng đang bảo trì" }, { status: 503 });
     const body = await req.json();
     const items = await normalizeItems(body);
 
@@ -83,7 +85,6 @@ export async function POST(req: Request) {
     const voucherCode = String(body.voucherCode || "").trim().toUpperCase();
     const voucherResult = voucherCode ? await validateVoucher(voucherCode, originalAmount, items) : null;
     const discountAmount = voucherResult?.valid ? voucherResult.discountAmount : 0;
-    // Cho phép đơn 0đ (miễn phí / voucher full). Đơn > 0 thì tối thiểu 1000đ cho VietQR.
     const rawAmount = Math.max(0, originalAmount - discountAmount);
     const amount = rawAmount === 0 ? 0 : Math.max(1000, rawAmount);
     const isFree = amount === 0;
@@ -95,7 +96,10 @@ export async function POST(req: Request) {
     const paymentContent = id;
     const productName = items.length === 1 ? items[0].name : `${items.length} sản phẩm trong giỏ hàng`;
 
+    const customerToken = req.headers.get("x-customer-token");
+    const owner = customerToken ? await getCustomerFromToken(customerToken) : null;
     const order: Order = {
+      customerId: owner?.id,
       id,
       orderCode,
       productId: items[0].productId,
