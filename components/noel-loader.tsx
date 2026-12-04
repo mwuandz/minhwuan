@@ -11,11 +11,8 @@ const MESSAGES = [
 ];
 
 type Props = {
-  /** Hiển thị full màn hình cố định (splash / loading route) */
   fullScreen?: boolean;
-  /** Bắt buộc hiện tối thiểu ms (splash lần đầu) */
   minMs?: number;
-  /** Tự ẩn sau khi xong (chỉ splash) */
   autoHide?: boolean;
   onHidden?: () => void;
 };
@@ -34,7 +31,7 @@ export function NoelLoader({ fullScreen = true, minMs = 0, autoHide = false, onH
   }, []);
 
   useEffect(() => {
-    const start = Date.now();
+    let finish: ReturnType<typeof setTimeout> | undefined;
     const tick = setInterval(() => {
       setProgress((p) => {
         if (p >= 92) return p;
@@ -50,16 +47,16 @@ export function NoelLoader({ fullScreen = true, minMs = 0, autoHide = false, onH
     const hide = setTimeout(() => {
       setProgress(100);
       setLeaving(true);
-      setTimeout(() => {
+      finish = setTimeout(() => {
         setGone(true);
         onHidden?.();
       }, 420);
-    }, Math.max(minMs, 1100));
+    }, Math.max(minMs, 450));
 
     return () => {
       clearInterval(tick);
       clearTimeout(hide);
-      void start;
+      clearTimeout(finish);
     };
   }, [autoHide, minMs, onHidden]);
 
@@ -123,9 +120,8 @@ export function NoelLoader({ fullScreen = true, minMs = 0, autoHide = false, onH
   );
 }
 
-/** Splash lần đầu vào site — tự ẩn */
 export function NoelSplash() {
-  const [show, setShow] = useState(true);
+  const [show, setShow] = useState(false);
 
   useEffect(() => {
     try {
@@ -134,6 +130,7 @@ export function NoelSplash() {
         return;
       }
       sessionStorage.setItem("mw_noel_splash_seen", "1");
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) setShow(true);
     } catch {
       /* ignore */
     }
@@ -145,7 +142,7 @@ export function NoelSplash() {
     <NoelLoader
       fullScreen
       autoHide
-      minMs={1400}
+      minMs={550}
       onHidden={() => setShow(false)}
     />
   );
