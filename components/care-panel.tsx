@@ -1,7 +1,9 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Order } from '@/lib/types';
 import type { Warranty } from '@/lib/care';
+
+type CustomerOption = { id: string; name: string; contact: string; email?: string };
 
 const input = 'w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent p-2 text-sm';
 const button = 'rounded-lg bg-red-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-50';
@@ -26,6 +28,8 @@ export function CarePanel({
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [customers, setCustomers] = useState<CustomerOption[]>([]);
+  const [customerQ, setCustomerQ] = useState('');
 
   const admin = password !== undefined;
   const eligible = orders.filter((o) => {
@@ -34,6 +38,30 @@ export function CarePanel({
   });
   const order = orders.find((o) => o.id === id);
   const items = order?.items || [];
+
+  useEffect(() => {
+    if (!admin || !password) return;
+    (async () => {
+      try {
+        const r = await fetch('/api/admin/customers', {
+          headers: { 'x-admin-password': password },
+        });
+        const d = await r.json();
+        if (r.ok && Array.isArray(d.customers)) setCustomers(d.customers);
+      } catch {}
+    })();
+  }, [admin, password]);
+
+  const filteredCustomers = customers.filter((c) => {
+    const q = customerQ.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      c.name.toLowerCase().includes(q) ||
+      c.contact.toLowerCase().includes(q) ||
+      (c.email || '').toLowerCase().includes(q) ||
+      c.id.toLowerCase().includes(q)
+    );
+  });
 
   async function request(method: string, body?: object, selected = id) {
     if (!selected) {
@@ -86,7 +114,7 @@ export function CarePanel({
         <p className="text-sm text-slate-500">
           {admin
             ? 'Chưa có đơn paid/delivered. Hãy chuyển trạng thái đơn sang «Đã giao» trong tab Đơn hàng.'
-            : 'Chưa có đơn đã giao gắn với tài khoản này. Đơn guest cần Admin gán chủ sở hữu (tab Care → Gán ID khách).'}
+            : 'Chưa có đơn đã giao gắn với tài khoản này. Đơn guest cần Admin gán chủ sở hữu (tab Care → chọn khách).'}
         </p>
       ) : (
         <select
@@ -103,6 +131,7 @@ export function CarePanel({
             setDate(found?.manualExpiry?.['0']?.slice(0, 10) || '');
             setMessage('');
             setOwner('');
+            setCustomerQ('');
             if (next) void request('GET', undefined, next);
           }}
         >
@@ -153,17 +182,37 @@ export function CarePanel({
             Lưu ngày (để trống = dùng dự kiến)
           </button>
 
-          {!order.customerId && (
-            <>
-              <p className="text-sm text-amber-700 dark:text-amber-300">
-                Đơn chưa gắn tài khoản — khách không thấy Care. Gán ID khách sau khi xác minh.
+          {!order.customerId ? (
+            <div className="space-y-2 rounded-lg border border-amber-200 dark:border-amber-900/40 bg-amber-50/50 dark:bg-amber-950/20 p-3">
+              <p className="text-sm text-amber-800 dark:text-amber-200 font-semibold">
+                Đơn chưa gắn tài khoản — chọn khách bên dưới để gán.
               </p>
               <input
                 className={input}
-                placeholder="ID khách hàng (từ trang /tai-khoan)"
+                placeholder="Tìm theo tên / SĐT / email / ID..."
+                value={customerQ}
+                onChange={(e) => setCustomerQ(e.target.value)}
+              />
+              <select
+                className={input}
                 value={owner}
                 onChange={(e) => setOwner(e.target.value)}
-              />
+                size={Math.min(8, Math.max(3, filteredCustomers.length + 1))}
+              >
+                <option value="">— Chọn khách hàng —</option>
+                {filteredCustomers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} · {c.contact}
+                    {c.email ? ` · ${c.email}` : ''} · {c.id.slice(0, 8)}…
+                  </option>
+                ))}
+              </select>
+              {customers.length === 0 && (
+                <p className="text-xs text-slate-500">Chưa có khách đăng ký, hoặc đang tải danh sách…</p>
+              )}
+              {customers.length > 0 && filteredCustomers.length === 0 && (
+                <p className="text-xs text-slate-500">Không khớp tìm kiếm.</p>
+              )}
               <button
                 type="button"
                 className={button}
@@ -172,10 +221,15 @@ export function CarePanel({
               >
                 Gán chủ sở hữu
               </button>
-            </>
-          )}
-          {order.customerId && (
-            <p className="text-xs text-slate-500">Đã gắn customerId: {order.customerId}</p>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500">
+              Đã gắn: {order.customerId}
+              {(() => {
+                const c = customers.find((x) => x.id === order.customerId);
+                return c ? ` · ${c.name} · ${c.contact}` : '';
+              })()}
+            </p>
           )}
         </>
       )}
