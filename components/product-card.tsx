@@ -12,6 +12,8 @@ type ProductCardProps = {
   onAddToCart?: (product: Product) => void;
   onBuyNow?: (product: Product) => void;
   isFavorite?: boolean;
+  isCompared?: boolean;
+  onCompare?: () => void;
   onToggleFavorite?: () => void;
 };
 
@@ -24,7 +26,7 @@ function getBadgeClass(badge?: string) {
   return "badge-combo";
 }
 
-export function ProductCard({ product, salePrice, onAddToCart, onBuyNow, isFavorite = false, onToggleFavorite }: ProductCardProps) {
+export function ProductCard({ product, salePrice, onAddToCart, onBuyNow, isFavorite = false, onToggleFavorite, isCompared, onCompare }: ProductCardProps) {
   const isSale = salePrice !== undefined && salePrice < product.price;
   const displayPrice = isSale ? salePrice : product.price;
   const discountPercent = isSale
@@ -38,6 +40,8 @@ export function ProductCard({ product, salePrice, onAddToCart, onBuyNow, isFavor
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={product.image}
+            loading="lazy"
+            decoding="async"
             alt={product.name}
             className="h-16 w-16 rounded-2xl object-contain shadow-md transition-transform duration-300 group-hover:scale-110"
           />
@@ -50,6 +54,7 @@ export function ProductCard({ product, salePrice, onAddToCart, onBuyNow, isFavor
         <button
           type="button"
           onClick={onToggleFavorite}
+          aria-pressed={isFavorite}
           aria-label={isFavorite ? "Bỏ yêu thích" : "Thêm yêu thích"}
           className="absolute right-3 top-3 z-10 rounded-full bg-white/90 p-2 shadow-sm transition hover:scale-110 dark:bg-slate-800/90"
         >
@@ -99,6 +104,7 @@ export function ProductCard({ product, salePrice, onAddToCart, onBuyNow, isFavor
             )}
           </div>
 
+          {onCompare && <button type="button" aria-pressed={!!isCompared} onClick={onCompare} className="mb-2 w-full rounded-xl border p-2 text-xs font-semibold dark:border-slate-700">{isCompared ? "✓ Đã chọn so sánh" : "+ So sánh sản phẩm"}</button>}
           <div className="flex gap-2">
             <button
               type="button"
