@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
-import { getCustomerFromToken, getProduct, getSettings, saveOrder, validateVoucher } from "../../../lib/redis";
+import {
+  getCustomerByContact,
+  getCustomerFromToken,
+  getProduct,
+  getSettings,
+  saveOrder,
+  validateVoucher,
+} from "../../../lib/redis";
 import { CartItem, Order } from "../../../lib/types";
 import { sendTelegramMessage } from "../../../lib/telegram";
 
@@ -68,7 +75,8 @@ async function normalizeItems(body: any): Promise<CartItem[]> {
 
 export async function POST(req: Request) {
   try {
-    if ((await getSettings()).maintenanceEnabled) return NextResponse.json({ error: "Cửa hàng đang bảo trì" }, { status: 503 });
+    if ((await getSettings()).maintenanceEnabled)
+      return NextResponse.json({ error: "Cửa hàng đang bảo trì" }, { status: 503 });
     const body = await req.json();
     const items = await normalizeItems(body);
 
@@ -97,7 +105,12 @@ export async function POST(req: Request) {
     const productName = items.length === 1 ? items[0].name : `${items.length} sản phẩm trong giỏ hàng`;
 
     const customerToken = req.headers.get("x-customer-token");
-    const owner = customerToken ? await getCustomerFromToken(customerToken) : null;
+    let owner = customerToken ? await getCustomerFromToken(customerToken) : null;
+    // Tự gắn theo SĐT/Zalo nếu đã có tài khoản cùng contact
+    if (!owner) {
+      owner = await getCustomerByContact(String(body.customerContact));
+    }
+
     const order: Order = {
       customerId: owner?.id,
       id,
@@ -141,6 +154,7 @@ export async function POST(req: Request) {
             `<b>Liên hệ:</b> ${order.customerContact}\n` +
             `${order.customerEmail ? `<b>Email:</b> ${order.customerEmail}\n` : ""}` +
             `${order.customerNote ? `<b>Ghi chú:</b> ${order.customerNote}\n` : ""}` +
+            `${order.customerId ? `TK: ${order.customerId}\n` : ""}` +
             `Trạng thái: Đã nhận – cần giao hàng`
         );
       } else {
@@ -156,6 +170,7 @@ export async function POST(req: Request) {
             `<b>Liên hệ:</b> ${order.customerContact}\n` +
             `${order.customerEmail ? `<b>Email:</b> ${order.customerEmail}\n` : ""}` +
             `${order.customerNote ? `<b>Ghi chú:</b> ${order.customerNote}\n` : ""}` +
+            `${order.customerId ? `TK: ${order.customerId}\n` : ""}` +
             `Trạng thái: Chờ khách thanh toán`
         );
       }
