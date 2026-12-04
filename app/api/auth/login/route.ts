@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  claimOrdersByContact,
   createSession,
   getCustomerByContact,
   hashPassword,
@@ -34,11 +35,13 @@ export async function POST(req: NextRequest) {
 
     customer.lastLoginAt = new Date().toISOString();
     await saveCustomer(customer);
+    const claimed = await claimOrdersByContact(customer.id, customer.contact);
     const session = await createSession(customer.id);
 
     return NextResponse.json({
       customer: toPublic(customer),
       token: session.token,
+      claimedOrders: claimed,
     });
   } catch (err) {
     console.error("Login error:", err);
