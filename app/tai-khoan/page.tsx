@@ -27,25 +27,14 @@ interface Customer {
   email?: string;
 }
 
-interface OrderItem {
-  productId: string;
-  name: string;
-  price: number;
-  quantity: number;
-}
-
-interface Order {
-  id: string;
-  amount: number;
-  status: string;
-  items: OrderItem[];
-  createdAt: string;
-}
-
+import type { Order } from "@/lib/types";
+import { CarePanel } from "@/components/care-panel";
+import { renewals } from "@/lib/renewals";
 const STATUS_MAP: Record<string, { label: string; color: string; icon: typeof CheckCircle2 }> = {
   pending: { label: "Chờ thanh toán", color: "text-amber-600 bg-amber-50 dark:bg-amber-950/40", icon: Clock },
   paid: { label: "Đã thanh toán", color: "text-blue-600 bg-blue-50 dark:bg-blue-950/40", icon: CheckCircle2 },
   delivered: { label: "Đã giao", color: "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40", icon: Truck },
+  expired: { label: "Hết hạn", color: "text-slate-600 bg-slate-100", icon: XCircle },
   cancelled: { label: "Đã huỷ", color: "text-red-600 bg-red-50 dark:bg-red-950/40", icon: XCircle },
 };
 
@@ -149,6 +138,10 @@ export default function TaiKhoanPage() {
             <h2 className="text-lg font-black text-slate-900 dark:text-slate-50">Đơn hàng của bạn</h2>
           </div>
 
+          <CarePanel orders={orders} />
+          <p className="text-xs break-all">ID tài khoản: {customer?.id}</p>
+          <p className="text-xs my-2">Đơn cũ chưa liên kết tài khoản: liên hệ Admin để xác minh và gán đơn.</p>
+          <section className="mb-4 rounded-xl border p-4"><h2 className="font-bold">Nhắc gia hạn Premium</h2><p className="text-xs">Ưu tiên ngày Admin nhập; nếu chưa có, tính dự kiến từ lúc giao hàng.</p>{renewals(orders).filter(r=>r.days<=7).map(r=><div key={r.key} className="py-2">{r.name} · {new Date(r.date).toLocaleDateString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})} · {r.days<0?"Đã hết hạn dự kiến":`Còn ${r.days} ngày`} · <a className="underline" href="/">Mua lại</a></div>)}{!renewals(orders).some(r=>r.days<=7)&&<p>Không có gói cần gia hạn.</p>}</section>
           {orders.length === 0 ? (
             <div className="py-12 text-center text-slate-500 dark:text-slate-400">
               <Package className="mx-auto mb-3 h-12 w-12 opacity-40" />
